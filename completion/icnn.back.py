@@ -57,6 +57,11 @@ import matplotlib.pyplot as plt
 #     return (gen_nn_ops._avg_pool_grad(inShape, grad, ksize, strides, padding),
 #             array_ops.zeros(shape=inShape, dtype=x.dtype))
 
+def quad(x, name=None):
+    """Quadratic activation f(x) = x**2, used in place of ReLU."""
+    return tf.square(x, name=name)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--save', type=str, default='work/mse')
@@ -291,7 +296,7 @@ class Model:
         prevU = x
         for nFilter, kSz, strides in convs:
             with tf.variable_scope('u'+str(layerI)) as s:
-                u = bn(conv(prevU, nFilter, kSz, strides=strides, activation='relu',
+                u = bn(conv(prevU, nFilter, kSz, strides=strides, activation=quad,
                             scope=s, reuse=reuse, regularizer=reg),
                        scope=s, reuse=reuse)
             us.append(u)
@@ -304,7 +309,7 @@ class Model:
                 if sz == 1:
                     u = tf.reshape(u, [-1])
                 else:
-                    u = bn(tf.nn.relu(u), scope=s, reuse=reuse)
+                    u = bn(quad(u), scope=s, reuse=reuse)
             us.append(u)
             prevU = u
             layerI += 1
@@ -317,7 +322,7 @@ class Model:
                 with tf.variable_scope('z{}_zu_u'.format(layerI)) as s:
                     prev_nFilter = convs[layerI-1][0]
                     zu_u = conv(prevU, prev_nFilter, 3, reuse=reuse,
-                                scope=s, activation='relu', bias=True, regularizer=reg)
+                                scope=s, activation=quad, bias=True, regularizer=reg)
                 with tf.variable_scope('z{}_zu_proj'.format(layerI)) as s:
                     z_zu = conv(tf.mul(prevZ, zu_u), nFilter, kSz, strides=strides,
                                 reuse=reuse, scope=s, bias=False, regularizer=reg)
@@ -342,7 +347,7 @@ class Model:
                            scope=s, bias=True, regularizer=reg)
             z_add.append(z_u)
 
-            z = tf.nn.relu(tf.add_n(z_add))
+            z = quad(tf.add_n(z_add))
 
             zs.append(z)
             prevU = us[layerI] if layerI < len(us) else None
@@ -357,7 +362,7 @@ class Model:
             with tf.variable_scope('z{}_zu_u'.format(layerI)) as s:
                 prevU_sz = prevU.get_shape()[1].value
                 zu_u = fc(prevU, prevU_sz, reuse=reuse, scope=s,
-                            activation='relu', bias=True, regularizer=reg)
+                            activation=quad, bias=True, regularizer=reg)
             with tf.variable_scope('z{}_zu_proj'.format(layerI)) as s:
                 z_zu = fc(tf.mul(prevZ, zu_u), sz, reuse=reuse, scope=s,
                             bias=False, regularizer=reg)
@@ -379,7 +384,7 @@ class Model:
             z = tf.add_n(z_add)
             variable_summaries(z, 'z{}_preact'.format(layerI))
             if sz != 1:
-                z = tf.nn.relu(z)
+                z = quad(z)
                 variable_summaries(z, 'z{}_act'.format(layerI))
 
             prevU = us[layerI] if layerI < len(us) else None

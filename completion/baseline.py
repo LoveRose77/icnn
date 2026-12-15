@@ -31,6 +31,11 @@ from IPython.core import ultratb
 sys.excepthook = ultratb.FormattedTB(mode='Verbose',
      color_scheme='Linux', call_pdb=1)
 
+def quad(x):
+    """Quadratic activation f(x) = x**2, used in place of ReLU."""
+    return x * x
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--nEpoch', type=float, default=10000)
@@ -125,12 +130,12 @@ class FCN(nn.Module):
 
     def forward(self, x):
         h = x
-        h = F.relu(self.conv1(h))
-        h = F.relu(self.conv2(h))
-        h = F.relu(self.conv3(h))
-        h = F.relu(self.up1(h))
-        h = F.relu(self.up2(h))
-        h = F.relu(self.up3(h))
+        h = quad(self.conv1(h))
+        h = quad(self.conv2(h))
+        h = quad(self.conv3(h))
+        h = quad(self.up1(h))
+        h = quad(self.up2(h))
+        h = quad(self.up3(h))
         h = self.up4(h)
         assert h.shape == x.shape
         return h
@@ -150,23 +155,23 @@ class DilatedModel(nn.Module):
 
     def forward(self, x):
         h = x
-        h = F.relu(self.conv1(h))
+        h = quad(self.conv1(h))
         assert h.shape[2:] == x.shape[2:]
-        h = F.relu(self.conv2(h))
+        h = quad(self.conv2(h))
         assert h.shape[2:] == x.shape[2:]
-        h = F.relu(self.conv3(h))
+        h = quad(self.conv3(h))
         assert h.shape[2:] == x.shape[2:]
-        h = F.relu(self.conv3(h))
+        h = quad(self.conv3(h))
         assert h.shape[2:] == x.shape[2:]
-        h = F.relu(self.conv4(h))
+        h = quad(self.conv4(h))
         assert h.shape[2:] == x.shape[2:]
-        h = F.relu(self.conv5(h))
+        h = quad(self.conv5(h))
         assert h.shape[2:] == x.shape[2:]
-        h = F.relu(self.conv6(h))
+        h = quad(self.conv6(h))
         assert h.shape[2:] == x.shape[2:]
-        h = F.relu(self.conv7(h))
+        h = quad(self.conv7(h))
         assert h.shape[2:] == x.shape[2:]
-        h = F.relu(self.conv8(h))
+        h = quad(self.conv8(h))
         assert h.shape == x.shape
         return h
 

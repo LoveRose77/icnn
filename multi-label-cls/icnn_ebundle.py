@@ -30,6 +30,11 @@ import bibsonomy
 import bundle_entropy
 import util
 
+def quad(x, name=None):
+    """Quadratic activation f(x) = x**2, used in place of ReLU."""
+    return tf.square(x, name=name)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--save', type=str, default='work/icnn.ebundle')
@@ -341,7 +346,7 @@ class Model:
             with tf.variable_scope('u'+str(i)) as s:
                 u = fc(prevU, szs[i], reuse=reuse, scope=s, regularizer=reg)
                 if i < self.nLayers-1:
-                    u = tf.nn.relu(u)
+                    u = quad(u)
                     u = bn(u, reuse=reuse, scope=s, name='bn')
             self.us.append(u)
             prevU = u
@@ -353,7 +358,7 @@ class Model:
             if i > 0:
                 with tf.variable_scope('z{}_zu_u'.format(i)) as s:
                     zu_u = fc(prevU, szs[i-1], reuse=reuse, scope=s,
-                              activation='relu', bias=True, regularizer=reg)
+                              activation=quad, bias=True, regularizer=reg)
                 with tf.variable_scope('z{}_zu_proj'.format(i)) as s:
                     z_zu = fc(tf.mul(prevZ, zu_u), sz, reuse=reuse, scope=s,
                               bias=False, regularizer=reg)
@@ -377,7 +382,7 @@ class Model:
             z = tf.add_n(z_add)
             variable_summaries(z, 'z{}_preact'.format(i))
             if i < self.nLayers:
-                z = tf.nn.relu(z)
+                z = quad(z)
                 variable_summaries(z, 'z{}_act'.format(i))
 
             self.zs.append(z)

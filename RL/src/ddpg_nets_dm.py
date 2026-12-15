@@ -5,6 +5,11 @@ import numpy as np
 import tensorflow as tf
 
 
+def quad(x, name=None):
+    """Quadratic activation f(x) = x**2, used in place of ReLU."""
+    return tf.square(x, name=name)
+
+
 def fanin_init(shape, fanin=None):
     fanin = fanin or shape[0]
     v = 1 / np.sqrt(fanin)
@@ -26,8 +31,8 @@ def theta_p(dimO, dimA, l1, l2):
 def policy(obs, theta, name='policy'):
     with tf.variable_op_scope([obs], name, name):
         h0 = tf.identity(obs, name='h0-obs')
-        h1 = tf.nn.relu(tf.matmul(h0, theta[0]) + theta[1], name='h1')
-        h2 = tf.nn.relu(tf.matmul(h1, theta[2]) + theta[3], name='h2')
+        h1 = quad(tf.matmul(h0, theta[0]) + theta[1], name='h1')
+        h2 = quad(tf.matmul(h1, theta[2]) + theta[3], name='h2')
         h3 = tf.identity(tf.matmul(h2, theta[4]) + theta[5], name='h3')
         action = tf.nn.tanh(h3, name='h4-action')
         return action
@@ -49,9 +54,9 @@ def qfunction(obs, act, theta, name="qfunction"):
     with tf.variable_op_scope([obs, act], name, name):
         h0 = tf.identity(obs, name='h0-obs')
         h0a = tf.identity(act, name='h0-act')
-        h1 = tf.nn.relu(tf.matmul(h0, theta[0]) + theta[1], name='h1')
+        h1 = quad(tf.matmul(h0, theta[0]) + theta[1], name='h1')
         h1a = tf.concat(1, [h1, act])
-        h2 = tf.nn.relu(tf.matmul(h1a, theta[2]) + theta[3], name='h2')
+        h2 = quad(tf.matmul(h1a, theta[2]) + theta[3], name='h2')
         qs = tf.matmul(h2, theta[4]) + theta[5]
         q = tf.squeeze(qs, [1], name='h3-q')
         return q
