@@ -1,6 +1,16 @@
 import numpy as np
 import scipy as sp
+import scipy.linalg
 import numpy.random as npr
+
+# VERBOSE: print the interior-point residuals at every iteration (the original
+# behaviour). Y_EPS: pdipm_pc keeps y in [Y_EPS, 1-Y_EPS]; otherwise log(1-y)
+# becomes -inf once y is within ~1e-16 of 1. If pdipm_pc still fails for an
+# example, solveBatch keeps that example's previous iterate, stops it early and
+# counts it in FAILURES.
+VERBOSE = False
+Y_EPS = 1e-12
+FAILURES = [0]
 
 def pdipm_pc(G, h, z0=None):
     # Mehrotra's PC method as described in the cvxgen paper:
@@ -31,7 +41,7 @@ def pdipm_pc(G, h, z0=None):
         pri_res = np.linalg.norm(np.concatenate([ry, [rt]]))
         dual_res = np.linalg.norm(rd)
         d = z/s
-        print(("primal_res = {0:.5g}, dual_res = {1:.5g}, " +
+        if VERBOSE: print(("primal_res = {0:.5g}, dual_res = {1:.5g}, " +
                 "gap = {2:.5g}, kappa(d) = {3:.5g}").format(
                     pri_res, dual_res, mu, min(d)/max(d)))
 
@@ -71,6 +81,7 @@ def pdipm_pc(G, h, z0=None):
                                            get_step(y, dy), get_step(-y+1, -dy))))
 
         y += alpha*dy
+        np.clip(y, Y_EPS, 1.-Y_EPS, out=y)
         t += alpha*dt
         s += alpha*ds
         z += alpha*dz
@@ -113,7 +124,7 @@ def pdipm_boyd(G, h, z0=None):
         pri_res = np.linalg.norm(np.concatenate([ry, [rt]]))
         dual_res = np.linalg.norm(rd)
         d = z/s
-        print(("primal_res = {0:.5g}, dual_res = {1:.5g}, " +
+        if VERBOSE: print(("primal_res = {0:.5g}, dual_res = {1:.5g}, " +
                 "gap = {2:.5g}, kappa(d) = {3:.5g}").format(
                     pri_res, dual_res, gap, min(d)/max(d)))
 
@@ -189,7 +200,12 @@ def solve(fg, initX, nIter=10, callback=None):
 
     return x
 
-def solveBatch(fg, initXs, nIter=10, callback=None, solver='pc'):
+def solveBatch(fg, initXs, nIter=10, callback=None, solver='pc', rank_stop=True):
+    """rank_stop=True (original): an example stops when its cutting planes
+    become linearly dependent. With one label (initXs.shape[1] == 1) that
+    happens at the second cut. rank_stop=False instead stops an example when
+    its new cut is the same affine function as a cut it already has (the
+    bundle model can no longer change); pdipm_pc handles more cuts than labels."""
     bsize = initXs.shape[0]
     A = [[] for i in range(bsize)]
     b = [[] for i in range(bsize)]
@@ -212,11 +228,19 @@ def solveBatch(fg, initXs, nIter=10, callback=None, solver='pc'):
             if u in finished:
                 continue
 
+            if not rank_stop and any(
+                    np.allclose(Ai[u], a_, rtol=1e-9, atol=1e-12) and
+                    np.isclose(bi[u], b_, rtol=1e-9, atol=1e-12)
+                    for a_, b_ in zip(A[u], b[u])):
+                finished.append(u)
+                nIters[u] = t
+                continue
+
             A[u].append(Ai[u])
             b[u].append(bi[u])
             xs[u].append(np.copy(x[u]))
 
-            if np.linalg.matrix_rank(np.array(A[u])) < len(A[u]):
+            if rank_stop and np.linalg.matrix_rank(np.array(A[u])) < len(A[u]):
                 del(A[u][-1])
                 del(b[u][-1])
                 del(xs[u][-1])
@@ -225,7 +249,19 @@ def solveBatch(fg, initXs, nIter=10, callback=None, solver='pc'):
                 continue
 
             if solver == 'pc':
-                x[u], lam[u] = pdipm_pc(np.array(A[u]), np.array(b[u]))
+                try:
+                    with np.errstate(divide='ignore', over='ignore', invalid='raise'):
+                        x[u], lam[u] = pdipm_pc(np.array(A[u], dtype=np.float64),
+                                                np.array(b[u], dtype=np.float64))
+                except (FloatingPointError, ValueError, np.linalg.LinAlgError):
+                    FAILURES[0] += 1
+                    del(A[u][-1]); del(b[u][-1]); del(xs[u][-1])
+                    if lam[u] is None:  # failed on the first cut: use it alone
+                        A[u].append(Ai[u]); b[u].append(bi[u]); xs[u].append(np.copy(x[u]))
+                        lam[u] = np.ones(1)
+                    finished.append(u)
+                    nIters[u] = t-1
+                    continue
             elif solver == 'boyd':
                 x[u], lam[u] = pdipm_boyd(np.array(A[u]), np.array(b[u]))
             else:
