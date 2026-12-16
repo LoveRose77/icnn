@@ -31,11 +31,6 @@ import setproctitle
 import bibsonomy
 import util
 
-def quad(x, name=None):
-    """Quadratic activation f(x) = x**2, used in place of ReLU."""
-    return tf.square(x, name=name)
-
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--save', type=str, default='work-ff')
@@ -117,7 +112,7 @@ def main():
     with tf.variable_scope("FeedForward") as scope:
         for sz in args.layerSizes:
             std = 1.0/np.sqrt(sz)
-            net = tflearn.fully_connected(net, sz, activation=quad,
+            net = tflearn.fully_connected(net, sz, activation='relu',
                                         weight_decay=0,
                                         weights_init=tfi.uniform(None, -std, std),
                                         bias_init=tfi.uniform(None, -std, std))

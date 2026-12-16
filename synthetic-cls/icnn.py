@@ -31,11 +31,6 @@ from sklearn.datasets import make_moons, make_circles, make_classification
 
 import setproctitle
 
-def quad(x, name=None):
-    """Quadratic activation f(x) = x**2, used in place of ReLU."""
-    return tf.square(x, name=name)
-
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--save', type=str, default='work')
@@ -233,7 +228,7 @@ class Model:
                     z_add.append(z_z)
 
             if sz != 1:
-                z = quad(tf.add_n(z_add))
+                z = tf.nn.relu(tf.add_n(z_add))
             prevZ = z
 
         return tf.contrib.layers.flatten(z)
@@ -247,7 +242,7 @@ class Model:
             if sz != 1:
                 with tf.variable_scope('u'+str(layerI)) as s:
                     u = fc(prevU, sz, scope=s, reuse=reuse)
-                    u = quad(u)
+                    u = tf.nn.relu(u)
 
             z_add = []
 
@@ -255,7 +250,7 @@ class Model:
                 with tf.variable_scope('z{}_zu_u'.format(layerI)) as s:
                     prevU_sz = prevU.get_shape()[1].value
                     zu_u = fc(prevU, prevU_sz, reuse=reuse, scope=s,
-                            activation=quad, bias=True)
+                            activation='relu', bias=True)
                 with tf.variable_scope('z{}_zu_proj'.format(layerI)) as s:
                     z_zu = fc(tf.mul(prevZ, zu_u), sz, reuse=reuse, scope=s,
                                 bias=False)
@@ -273,7 +268,7 @@ class Model:
 
             z = tf.add_n(z_add)
             if sz != 1:
-                z = quad(z)
+                z = tf.nn.relu(z)
 
             prevU = u
             prevZ = z

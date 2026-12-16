@@ -64,14 +64,9 @@
 # import IPython; IPython.embed(); sys.exit(-1)
 # sys.exit(-1)
 
-def quad(x, name=None):
-    """Quadratic activation f(x) = x**2, used in place of ReLU."""
-    return tf.square(x, name=name)
-
-
 def f_shallow(self, x, y, szs, reuse=False):
     assert(len(szs) == 2)
-    act = quad
+    act = tf.nn.relu
     # act = tf.nn.softplus
     xy = tf.concat(1, (x, y))
 

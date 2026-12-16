@@ -4,11 +4,6 @@ import tensorflow as tf
 flags = tf.app.flags
 FLAGS = flags.FLAGS
 
-def quad(x, name=None):
-    """Quadratic activation f(x) = x**2, used in place of ReLU."""
-    return tf.square(x, name=name)
-
-
 def theta(dimIn, dimOut, l1, l2, scope):
     with tf.variable_scope(scope):
         normal_init = tf.truncated_normal_initializer(mean=0.0, stddev=FLAGS.initstd)
@@ -30,11 +25,11 @@ def build_NN_two_hidden_layers(x, theta, reuse, is_training):
     h1 = tf.matmul(h0, theta[0]) + theta[1]
     if FLAGS.naf_bn:
         h1 = tf.contrib.layers.batch_norm(h1, scope='h1', **batch_norm_params)
-    h1 = quad(h1)
+    h1 = tf.nn.relu(h1)
     h2 = tf.matmul(h1, theta[2]) + theta[3]
     if FLAGS.naf_bn:
         h2 = tf.contrib.layers.batch_norm(h2, scope='h2', **batch_norm_params)
-    h2 = quad(h2)
+    h2 = tf.nn.relu(h2)
     h3 = tf.matmul(h2, theta[4]) + theta[5]
     return h3
 

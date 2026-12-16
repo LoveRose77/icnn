@@ -22,11 +22,6 @@ FLAGS = flags.FLAGS
 
 # Input Convex Neural Network
 
-def quad(x, name=None):
-    """Quadratic activation f(x) = x**2, used in place of ReLU."""
-    return tf.square(x, name=name)
-
-
 class Agent:
 
     def __init__(self, dimO, dimA):
@@ -332,6 +327,7 @@ class Agent:
         assert(len(szs) >= 1)
         fc = tflearn.fully_connected
         bn = tflearn.batch_normalization
+        lrelu = tflearn.activations.leaky_relu
 
         if reuse:
             tf.get_variable_scope().reuse_variables()
@@ -350,7 +346,7 @@ class Agent:
             with tf.variable_scope('u'+str(i)) as s:
                 u = fc(prevU, szs[i], reuse=reuse, scope=s, regularizer=reg)
                 if i < nLayers-1:
-                    u = quad(u)
+                    u = tf.nn.relu(u)
                     if FLAGS.icnn_bn:
                         u = bn(u, reuse=reuse, scope=s, name='bn')
             variable_summaries(u, suffix='u{}'.format(i))
@@ -364,7 +360,7 @@ class Agent:
             if i > 0:
                 with tf.variable_scope('z{}_zu_u'.format(i)) as s:
                     zu_u = fc(prevU, szs[i-1], reuse=reuse, scope=s,
-                              activation=quad, bias=True,
+                              activation='relu', bias=True,
                               regularizer=reg, bias_init=tf.constant_initializer(1.))
                     variable_summaries(zu_u, suffix='zu_u{}'.format(i))
                 with tf.variable_scope('z{}_zu_proj'.format(i)) as s:
@@ -396,8 +392,8 @@ class Agent:
             z = tf.add_n(z_add)
             variable_summaries(z, suffix='z{}_preact'.format(i))
             if i < nLayers:
-                # was: z = lrelu(z, alpha=FLAGS.lrelu)
-                z = quad(z)
+                # z = tf.nn.relu(z)
+                z = lrelu(z, alpha=FLAGS.lrelu)
                 variable_summaries(z, suffix='z{}_act'.format(i))
 
             zs.append(z)
